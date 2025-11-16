@@ -1,0 +1,2 @@
+Action: Removed `fill="both"` from `info_frame.pack()` and `expand=True` from `info_label.pack()` in `excel_to_json_converter.py`. These changes should prevent the info frame and its label from consuming all available vertical space.
+Instruction to user: Я внес дополнительные изменения в файл `excel_to_json_converter.py`, чтобы еще лучше контролировать расположение элементов. Теперь информационный фрейм и его содержимое не должны занимать все доступное пространство. Пожалуйста, запустите приложение еще раз и проверьте, появилась ли кнопка "Конвертировать в JSON".
