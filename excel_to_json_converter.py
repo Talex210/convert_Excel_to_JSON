@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Конвертер CSV в JSON (до 800 000 строк)
-Использует минимальную память, работает быстро.
+Конвертер CSV → JSON
+Работает в отдельном потоке, не зависает GUI.
 """
 
 import tkinter as tk
@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 import json
 import os
 from pathlib import Path
+import threading
 
 
 class CsvToJsonConverter:
@@ -19,6 +20,8 @@ class CsvToJsonConverter:
         self.root.resizable(False, False)
 
         self.selected_file = None
+        self.is_converting = False
+
         self.setup_ui()
 
     def setup_ui(self):
@@ -63,7 +66,7 @@ class CsvToJsonConverter:
         convert_btn = tk.Button(
             self.root,
             text="Конвертировать в JSON",
-            command=self.convert_to_json,
+            command=self.start_conversion_thread,
             bg="#2196F3",
             fg="white",
             font=("Arial", 12, "bold"),
@@ -82,29 +85,40 @@ class CsvToJsonConverter:
             self.selected_file = filename
             self.file_label.config(text=os.path.basename(filename))
 
+    # ------------------ ПОТОК ------------------
+
+    def start_conversion_thread(self):
+        if self.is_converting:
+            return
+        
+        thread = threading.Thread(target=self.convert_to_json)
+        thread.start()
+
+    # ------------------ КОНВЕРТАЦИЯ ------------------
+
     def convert_to_json(self):
         if not self.selected_file:
             messagebox.showwarning("Предупреждение", "Выберите CSV файл!")
             return
 
+        self.is_converting = True
+
         try:
             output_file = Path(self.selected_file).stem + ".json"
             output_path = Path(self.selected_file).parent / output_file
 
-            # считаем количество строк для прогрессбара
+            # считаем количество строк
             with open(self.selected_file, "r", encoding="utf-8") as f:
                 total_lines = sum(1 for _ in f)
 
             self.progress["maximum"] = total_lines
 
             with open(self.selected_file, "r", encoding="utf-8") as infile, \
-                    open(output_path, "w", encoding="utf-8") as outfile:
+                 open(output_path, "w", encoding="utf-8") as outfile:
 
                 for idx, line in enumerate(infile):
-
                     parts = line.strip().split(";")
 
-                    # Обработка только первой тройки полей
                     manufacture = parts[0] if len(parts) > 0 else ""
                     description = parts[1] if len(parts) > 1 else ""
                     title = parts[2] if len(parts) > 2 else ""
@@ -114,7 +128,6 @@ class CsvToJsonConverter:
                         "category": "",
                         "description": description,
                         "manufacture": manufacture,
-                        # минимальная цена по правилам
                         "prices": [{"n": 1, "c": "rur", "p": 0.0000}],
                         "mfgdate": 0,
                         "docs": "",
@@ -124,15 +137,16 @@ class CsvToJsonConverter:
                         "delivery": 0
                     }
 
-                    json_line = json.dumps(component, ensure_ascii=False)
-                    outfile.write(json_line)
-
+                    outfile.write(json.dumps(component, ensure_ascii=False))
                     if idx < total_lines - 1:
                         outfile.write("\n")
 
-                    # прогрессбар
+                    # обновляем прогресс
                     self.progress["value"] = idx + 1
-                    self.root.update_idletasks()
+
+                # конец обработки
+
+            self.is_converting = False
 
             messagebox.showinfo(
                 "Успех!",
@@ -140,6 +154,7 @@ class CsvToJsonConverter:
             )
 
         except Exception as e:
+            self.is_converting = False
             messagebox.showerror("Ошибка", f"Ошибка при конвертации:\n\n{str(e)}")
 
 
